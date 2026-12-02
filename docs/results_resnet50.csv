@@ -1,0 +1,2 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,params,train_time_sec,inference_ms_per_image
+ResNet50,0.9854,0.9832,0.9833,0.983,23624594,4857.6,27.07

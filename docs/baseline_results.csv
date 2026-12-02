@@ -1,3 +1,3 @@
 model,accuracy,precision_macro,recall_macro,f1_macro,params,train_time_sec,inference_ms_per_image
-MLP,0.2729,0.2242,0.3042,0.186,3181202,62.3,2.8
-Custom CNN,0.8057,0.7829,0.7884,0.778,3306962,193.4,3.4
+MLP,0.1462,0.1061,0.1931,0.1021,3181202,104.6,2.86
+CNN,0.8111,0.8045,0.7865,0.7687,3306962,308.9,4.13

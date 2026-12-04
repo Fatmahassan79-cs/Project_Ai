@@ -1,0 +1,2 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,params,train_time_sec,inference_ms_per_image
+InceptionV3,0.9679,0.9573,0.9628,0.9596,21839666,6273.5,31.93

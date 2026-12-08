@@ -5,3 +5,8 @@ seaborn
 pandas
 matplotlib
 numpy
+fastapi
+uvicorn
+python-multipart
+pillow
+requests

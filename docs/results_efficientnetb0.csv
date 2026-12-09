@@ -1,0 +1,2 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,params,train_time_sec,inference_ms_per_image
+EfficientNetB0,0.9757,0.9683,0.9723,0.97,4072629,2123.5,14.8

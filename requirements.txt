@@ -1,7 +1,10 @@
 tensorflow>=2.15
 opencv-python
-scikit-learn
 seaborn
 pandas
 matplotlib
 numpy
+fastapi
+pillow
+python-multipart
+uvicorn

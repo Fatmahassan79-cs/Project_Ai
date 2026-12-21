@@ -62,7 +62,7 @@
 
 <script>
 // Same origin when served by FastAPI at "/". Change this if you open the file directly.
-const API = location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+const API = location.port === "8000" ? "" : "http://127.0.0.1:8000";
 const $ = id => document.getElementById(id);
 let current = null;
 
@@ -73,7 +73,7 @@ async function init() {
       .map(m => `<option value="${m}" ${m === r.default_model ? "selected" : ""}>${m}${m === r.default_model ? " (default)" : ""}</option>`).join("");
     $("status").textContent = `${r.available_models.length} models loaded`;
   } catch (e) {
-    $("status").textContent = "Cannot reach the API. Is uvicorn running?";
+    $("status").textContent = "Cannot reach the API at " + (API || location.origin) + ". Is uvicorn running?";
   }
 }
 

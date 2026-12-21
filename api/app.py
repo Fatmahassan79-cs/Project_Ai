@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from tensorflow import keras
 
 BASE = Path(__file__).resolve().parent.parent
@@ -81,6 +83,13 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Fresh vs Rotten Produce API", lifespan=lifespan)
+# allow the page to call the API even when it is opened from another origin (file://, Live Server)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")

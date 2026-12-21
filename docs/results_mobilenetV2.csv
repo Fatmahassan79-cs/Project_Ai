@@ -1,0 +1,2 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,params,train_time_sec,inference_ms_per_image
+MobileNetV2,0.9709,0.9629,0.9633,0.962,2281042,2479.5,13.94

@@ -1,0 +1,4 @@
+version,size_mb,accuracy,ms_per_image
+original .keras,26.306,0.973,32.587
+dynamic_int8,4.608,0.983,78.695
+float16,8.197,0.973,20.19

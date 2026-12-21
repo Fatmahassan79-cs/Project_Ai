@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresh vs Rotten Produce</title>
+<style>
+  :root { --bg:#f5f7f4; --card:#fff; --ink:#1d2b22; --muted:#66756b; --line:#dfe6e0; --accent:#2f7d4f; --bad:#b3402f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141a16; --card:#1c241f; --ink:#e8efe9; --muted:#97a69b; --line:#2c3830; --accent:#5cc287; --bad:#e0745f; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:4px; }
+  select, button { font:inherit; border-radius:8px; border:1px solid var(--line); padding:10px 12px; background:var(--card); color:var(--ink); width:100%; }
+  button { background:var(--accent); color:#fff; border:0; font-weight:600; cursor:pointer; margin-top:12px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  #drop { margin-top:14px; border:2px dashed var(--line); border-radius:12px; min-height:200px; display:grid; place-items:center; text-align:center; color:var(--muted); cursor:pointer; overflow:hidden; }
+  #drop.over { border-color:var(--accent); }
+  #drop img { max-width:100%; max-height:320px; display:block; }
+  #result { margin-top:16px; display:none; }
+  .verdict { font-size:1.25rem; font-weight:700; }
+  .verdict.fresh { color:var(--accent); } .verdict.rotten { color:var(--bad); }
+  .row { margin-top:10px; }
+  .row .top { display:flex; justify-content:space-between; font-size:.9rem; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:4px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  #error { color:var(--bad); margin-top:12px; display:none; }
+  #status { font-size:.8rem; color:var(--muted); margin-top:16px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fresh vs Rotten Produce</h1>
+  <p class="sub">Upload a photo of a fruit or vegetable and the model tells you if it is fresh or rotten.</p>
+
+  <div class="card">
+    <label for="model">Model</label>
+    <select id="model"></select>
+
+    <div id="drop" tabindex="0">
+      <span id="hint">Click, drop or paste an image here</span>
+    </div>
+    <input id="file" type="file" accept="image/*" hidden>
+
+    <button id="go" disabled>Classify</button>
+    <button id="live" type="button" style="background:transparent;color:var(--accent);border:1px solid var(--accent)">Start live camera</button>
+    <video id="cam" playsinline muted style="display:none;width:100%;border-radius:12px;margin-top:14px"></video>
+    <div id="error"></div>
+
+    <div id="result">
+      <div id="verdict" class="verdict"></div>
+      <div id="bars"></div>
+    </div>
+  </div>
+  <div id="status"></div>
+</main>
+
+<script>
+// Same origin when served by FastAPI at "/". Change this if you open the file directly.
+const API = location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+const $ = id => document.getElementById(id);
+let current = null;
+
+async function init() {
+  try {
+    const r = await (await fetch(API + "/models")).json();
+    $("model").innerHTML = r.available_models
+      .map(m => `<option value="${m}" ${m === r.default_model ? "selected" : ""}>${m}${m === r.default_model ? " (default)" : ""}</option>`).join("");
+    $("status").textContent = `${r.available_models.length} models loaded`;
+  } catch (e) {
+    $("status").textContent = "Cannot reach the API. Is uvicorn running?";
+  }
+}
+
+function setFile(f) {
+  if (!f || !f.type.startsWith("image/")) return;
+  current = f;
+  const img = new Image();
+  img.src = URL.createObjectURL(f);
+  $("drop").replaceChildren(img);
+  $("go").disabled = false;
+  $("result").style.display = "none";
+  $("error").style.display = "none";
+}
+
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => setFile(e.target.files[0]);
+$("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("over"); setFile(e.dataTransfer.files[0]); };
+window.addEventListener("paste", e => { const f = [...e.clipboardData.files][0]; if (f) setFile(f); });
+
+$("go").onclick = async () => {
+  $("go").disabled = true; $("go").textContent = "Classifying...";
+  $("error").style.display = "none";
+  try {
+    const fd = new FormData(); fd.append("file", current);
+    const r = await fetch(`${API}/predict?model_name=${encodeURIComponent($("model").value)}`, { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "Request failed");
+    show(data);
+  } catch (e) {
+    $("error").textContent = e.message; $("error").style.display = "block";
+  } finally {
+    $("go").disabled = false; $("go").textContent = "Classify";
+  }
+};
+
+function show(d) {
+  const top = d.predictions[0];
+  const rotten = top.class.startsWith("rotten");
+  const v = $("verdict");
+  v.className = "verdict " + (rotten ? "rotten" : "fresh");
+  v.textContent = `${rotten ? "Rotten" : "Fresh"} ${top.class.replace(/^(fresh|rotten)/, "")} (${(top.confidence * 100).toFixed(1)}%)`;
+  $("bars").innerHTML = d.predictions.map(p => `
+    <div class="row"><div class="top"><span>${p.class}</span><span>${(p.confidence * 100).toFixed(1)}%</span></div>
+    <div class="bar"><i style="width:${p.confidence * 100}%"></i></div></div>`).join("");
+  $("result").style.display = "block";
+}
+
+// ---- Real-time mode: grab a frame from the webcam and classify it in a loop ----
+let stream = null, running = false;
+const cam = $("cam"), cv = document.createElement("canvas");
+
+async function loop() {
+  while (running) {
+    if (cam.videoWidth) {
+      cv.width = 224; cv.height = 224;
+      cv.getContext("2d").drawImage(cam, 0, 0, 224, 224);
+      const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.85));
+      try {
+        const fd = new FormData(); fd.append("file", blob, "frame.jpg");
+        const r = await fetch(`${API}/predict?model_name=${encodeURIComponent($("model").value)}`, { method: "POST", body: fd });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Request failed");
+        if (running) show(data);
+      } catch (e) { $("error").textContent = e.message; $("error").style.display = "block"; }
+    }
+    await new Promise(r => setTimeout(r, 300));   // wait for the answer, then next frame
+  }
+}
+
+$("live").onclick = async () => {
+  if (running) {
+    running = false; stream.getTracks().forEach(t => t.stop());
+    cam.style.display = "none"; $("drop").style.display = "grid";
+    $("live").textContent = "Start live camera"; return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+  } catch (e) {
+    $("error").textContent = "Camera not available: " + e.message; $("error").style.display = "block"; return;
+  }
+  cam.srcObject = stream; await cam.play();
+  cam.style.display = "block"; $("drop").style.display = "none";
+  $("error").style.display = "none"; $("live").textContent = "Stop live camera";
+  running = true; loop();
+};
+init();
+</script>
+</body>
+</html>

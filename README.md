@@ -1,4 +1,3 @@
-# Project_Ai
 # Fresh vs Rotten Produce Classification
 
 Course: DSC 311 - AI Skills Projects (Fall 2026)
@@ -6,7 +5,7 @@ Course: DSC 311 - AI Skills Projects (Fall 2026)
 ## Description
 This project classifies images of fruits and vegetables as **fresh or rotten** using deep learning and computer vision. The task has **18 classes**: fresh and rotten versions of apples, bananas, bitter gourd, capsicum, cucumber, okra, oranges, potato and tomato.
 
-We compare two baselines trained from scratch (an MLP and a Custom CNN) with several pretrained models (transfer learning) under the **same data split, seed, input size, batch size and number of epochs**, so the comparison is fair. We also explain the predictions with Grad-CAM and provide a FastAPI service for the models.
+We compare two baselines trained from scratch (an MLP and a Custom CNN) with several pretrained models (transfer learning) under the **same data split, seed, input size, batch size and number of epochs**, so the comparison is fair. We also explain the predictions with Grad-CAM and provide a FastAPI service with a small web front end (including a real-time camera mode) and a quantization experiment.
 
 ## Dataset
 - **Source:** Fresh and Rotten Fruits and Vegetables dataset from Kaggle: *(put the Kaggle link here)*
@@ -22,11 +21,17 @@ We compare two baselines trained from scratch (an MLP and a Custom CNN) with sev
 ## Project Structure
 ```
 Project_Ai/
-├── api/           FastAPI service (app.py, test_api.py)
+├── api/
+│   ├── app.py         FastAPI service
+│   ├── test_api.py    simple test client
+│   └── static/
+│       └── index.html Small front end (upload + live camera)
+├── scripts/
+│   └── quantize.py    TFLite quantization experiment
 ├── data/          split_*.csv files (images are not uploaded)
 ├── docs/          result tables (CSV) and figures
 ├── models/        saved models (download link below) and class_names.json
-├── notebooks/     one notebook per model + the shared notebook
+├── notebooks/     one notebook per model + shared and comparison notebooks
 ├── requirements.txt
 └── README.md
 ```
@@ -37,11 +42,12 @@ Project_Ai/
 | `00_data_and_baselines.ipynb` | Data cleaning, EDA, split, OpenCV technique (CLAHE / HSV), data pipeline, MLP and Custom CNN baselines |
 | `01_vgg16.ipynb` | VGG16 |
 | `02_resnet50.ipynb` | ResNet50 |
-| `03_mobilenetv2.ipynb` | MobileNetV2 |
+| `03_mobilenet.ipynb` | MobileNetV2 |
 | `04_efficientnetb0.ipynb` | EfficientNetB0 |
 | `05_inceptionv3.ipynb` | InceptionV3 |
+| `07_comparison.ipynb` | Reads all result files and builds the final comparison table and figures (`docs/comparison_table.csv`) |
 
-*(Edit this table to match the notebooks that are in the repository.)*
+*(Edit this table to match the notebook file names that are in the repository.)*
 
 Each pretrained model uses two steps: **feature extraction** (frozen base, train only the new head) and then **fine-tuning** (unfreeze the last block with a very small learning rate).
 
@@ -68,8 +74,9 @@ Each pretrained model uses two steps: **feature extraction** (frozen base, train
    ```
 2. Download the dataset from Kaggle (link above) and put it in `data/`.
 3. Run `notebooks/00_data_and_baselines.ipynb` first. It creates the `split_*.csv` files that all the other notebooks use.
-4. Run the model notebooks (`01` to `05`) in any order. Training is much faster on a GPU (for example Google Colab). If the image paths in the CSV files are different on your computer, set `DATA_ROOT` in the data cell of each notebook.
+4. Run the model notebooks (`01` to `05`) in any order, then `07_comparison.ipynb`. Training is much faster on a GPU (for example Google Colab). If the image paths in the CSV files are different on your computer, set `DATA_ROOT` in the data cell of each notebook.
 5. Each notebook saves its results in `docs/` and its model in `models/`.
+6. (Optional) Start the web app and API, see the next section.
 
 ## Results
 *(Fill this table after running the notebooks. Copy it from the comparison table in the notebooks.)*
@@ -91,28 +98,59 @@ Each pretrained model uses two steps: **feature extraction** (frozen base, train
 ## Explainability (Grad-CAM)
 *(Add Grad-CAM examples of correct and wrong predictions here, and write what the model looks at, for example the spots or the color change on the rotten produce.)*
 
-## API (Bonus)
-A FastAPI service loads the saved models once at startup and returns the top 3 classes for an uploaded image.
+## Bonus Features
+
+| Bonus | Where | Status |
+|---|---|---|
+| FastAPI backend | `api/app.py` | Done |
+| Small front end | `api/static/index.html` | Done |
+| Real-time | "Start live camera" button in the front end | Done |
+| Quantization | `scripts/quantize.py` | Done *(add the results below)* |
+
+### FastAPI backend and front end
+The service loads every `.keras` file in `models/` once at startup and returns the top 3 classes for an image. Run it from the project root:
 
 ```
-uvicorn api.app:app --reload
+python -m uvicorn api.app:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` to test it. Endpoints: `GET /health`, `GET /models`, `POST /predict` (optional `?model_name=resnet50`).
+- `http://127.0.0.1:8000` opens the web page: choose a model, upload / drop / paste an image, and press **Classify**.
+- `http://127.0.0.1:8000/docs` opens the Swagger page to test the API.
+- Endpoints: `GET /health`, `GET /models`, `POST /predict` (optional `?model_name=resnet50`).
+- The default model is the one with the best macro-F1 in `docs/comparison_table.csv` (or set the `DEFAULT_MODEL` environment variable).
+
+*(Add a screenshot of the web page here, for example `![front end](docs/frontend.png)`.)*
+
+### Real-time camera
+Press **Start live camera** in the web page. The browser sends a frame to `/predict` about every 0.3 second and shows the prediction live. The camera needs `localhost` or HTTPS and the browser permission.
+
+### Quantization
+```
+python scripts/quantize.py efficientnetb0
+```
+It converts the model to TFLite (dynamic range and float16) and compares size, accuracy and speed on 300 test images. Results are saved in `docs/quantization_efficientnetb0.csv`.
+
+| Version | Size (MB) | Accuracy | ms / image |
+|---|---|---|---|
+| Original `.keras` | | | |
+| TFLite dynamic range | | | |
+| TFLite float16 | | | |
 
 ## Saved Models
 The trained models are not uploaded to GitHub because the files are large.
 **Download link:** *(put the Google Drive link here)* and put the files in the `models/` folder.
 
 ## Team Members and Roles
-| Member | Role |
-|---|---|
-| | Data and preprocessing (cleaning, EDA, split, OpenCV) |
-| | Baselines and model training |
-| | Model training |
-| | Evaluation and comparison |
-| | Explainability (Grad-CAM) |
-| | Documentation and GitHub management |
+| Member | Student ID | Role |
+|---|---|---|
+| | | Data and preprocessing (cleaning, EDA, split, OpenCV) and baselines |
+| | | VGG16 |
+| | | ResNet50 |
+| | | MobileNetV2 |
+| | | EfficientNetB0 |
+| | | InceptionV3, FastAPI, front end, comparison notebook |
+
+*(Write the real names and make the roles match the Git commit history. Delete extra rows if the team has fewer members.)*
 
 ## Limitations
 - Imbalanced classes: the small classes have fewer test images, so their metrics are less stable.

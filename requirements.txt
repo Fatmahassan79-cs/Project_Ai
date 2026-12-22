@@ -8,3 +8,4 @@ fastapi
 pillow
 python-multipart
 uvicorn
+streamlit
